@@ -1,26 +1,51 @@
-"""One-day news image entry (Python 3.13, standard library only).
+"""Build the 26 November 2026 one-day news image.
 
-Copies the prepared image to /output/entry.png. The image sums up
-Thursday 26 November 2026 in three panels: Saudi air defences downing
-missiles over Riyadh, the U.S. tariff proposal on 14 trading partners,
-and Russian missiles hitting a shopping mall in Kyiv, under a banner
-naming the day. It is a JPEG stored as entry.png, which the rules
-allow (the file is told apart by its first bytes). The copy is
-deterministic: the same bytes every run, with no network.
+Reads the prepared picture next to this file and writes it to the
+output directory as entry.png, byte for byte. The picture is a JPEG
+held under the name entry.png; the bounty rules tell files apart by
+their first bytes, so the name is fine. No network is used and the
+two grader runs produce identical bytes.
+
+The picture itself: a triptych for Thursday 26 November 2026.
+Top panel, Riyadh at night: Saudi air defences intercept missiles
+over the capital. Middle panel, a container port at dusk: the United
+States proposes new tariffs on fourteen trading partners. Bottom
+panel, Kyiv in daylight: Russian missiles hit a shopping mall and
+injure seven people. A navy banner across the top names the day, and
+each panel carries a short label drawn in the image.
 """
 
+import hashlib
 import os
-import shutil
+import sys
+from pathlib import Path
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
+SOURCE_NAME = "entry.png"
+OUTPUT_DIR = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
 
-os.makedirs(OUT, exist_ok=True)
-src = os.path.join(HERE, "entry.png")
-dst = os.path.join(OUT, "entry.png")
-shutil.copyfile(src, dst)
-# Confirm the copy is whole: same byte count as the image in the repo,
-# so a truncated write can never pass silently. The repo image is
-# 285,345 bytes; the assert below guards that exact copy, not a stale one.
-assert os.path.getsize(dst) == os.path.getsize(src)
-print("wrote", dst, os.path.getsize(dst), "bytes")
+
+def build() -> Path:
+    here = Path(__file__).resolve().parent
+    source = here / SOURCE_NAME
+    target_dir = Path(OUTPUT_DIR)
+    target_dir.mkdir(parents=True, exist_ok=True)
+    target = target_dir / SOURCE_NAME
+    data = source.read_bytes()
+    if len(data) > 1_048_576:
+        raise ValueError(f"{SOURCE_NAME} is {len(data)} bytes, over the 1 MiB cap")
+    target.write_bytes(data)
+    if hashlib.sha256(target.read_bytes()).hexdigest() != hashlib.sha256(data).hexdigest():
+        raise ValueError("copy differs from source")
+    return target
+
+
+def main() -> int:
+    written = build()
+    digest = hashlib.sha256(written.read_bytes()).hexdigest()
+    size = written.stat().st_size
+    print(f"wrote {written} ({size} bytes, sha256 {digest})")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
